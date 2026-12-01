@@ -13,7 +13,7 @@ public static class Protocol
     /// multicast (RFC 2365): meant for one organisation's network, routers do not pass it outside.
     public static readonly IPAddress Group = IPAddress.Parse("239.255.42.42");
 
-    public const int MaxText = 500;      // characters of one message
+    public const int MaxText = 5;      // characters of one message
     public const int MaxName = 16;       // characters of a name
     public const int MaxDatagram = 4096; // bytes; the largest valid message is about 2 300 bytes
 

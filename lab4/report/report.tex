@@ -92,7 +92,8 @@ existing broker and no messaging library is used; the only packages are \code{Gr
 \code{Grpc.Net.Client} in Part~2.
 
 The tests ran on one Windows~11 computer with .NET SDK 9.0.321 and Python 3.13; the measurements are
-from the same computer, with the broker and the clients on the loopback interface.
+from the same computer, with the broker and the clients on the loopback interface. Part~1 was also
+run on two computers over the network (Section~\ref{sec:two}).
 
 % Section 2
 \section{Design}
@@ -473,10 +474,44 @@ messages, plus the buffers of TCP, pile up.
 
 \subsection{On two computers}\label{sec:two}
 
-\TODO{At the defense: the broker on one computer, two publishers and two subscribers of one topic
-spread over both computers (for Part~1 after the \code{netsh http add urlacl} and firewall commands of
-the README). Write here the addresses, what the subscribers showed when both publishers typed at the
-same time, and a few lines of the log with the endpoints of the other computer.}
+Part~1 was also run on two computers of the university Wi-Fi network. The broker ran on the first
+computer, after the \code{netsh http add urlacl} and firewall commands of the README, so it listened on
+every network interface; its log said \code{listening on http://+:8080/ (every network interface)}.
+It loaded the topic \code{grades} from the disk (5 messages, the next id 6). The publisher and the
+subscribers ran on the second computer, \code{10.61.250.121}, and knew only the address of the broker.
+
+One subscriber connected first, then the publisher sent message~6, then a second subscriber
+connected. Messages 7, 8 and 9 reached both subscribers, in the same order, 0 to 4\,ms after the
+\code{202} of the publisher. Before message~10 the first subscriber was closed: the broker's write to
+it failed, it was forgotten, and the second subscriber still got the message. A new subscriber then
+connected without a problem. The log of the broker (the endpoints are those of the second computer;
+the topic, \code{grades}, and the sender, \code{teacher}, are left out):
+
+\begin{lstlisting}
+12:35:38.853  broker               listening on http://+:8080/ (every network interface)
+12:36:21.058  10.61.250.121:55340  GET /topics/grades/stream     id=-   200 OK, subscribed
+12:37:11.659  10.61.250.121:55382  POST /topics/grades/messages  id=6   202 Accepted
+12:37:11.663  10.61.250.121:55340  DELIVER                       id=6   delivered
+12:37:44.697  10.61.250.121:55398  GET /topics/grades/stream     id=-   200 OK, subscribed
+12:38:20.420  10.61.250.121:55382  POST /topics/grades/messages  id=7   202 Accepted
+12:38:20.421  10.61.250.121:55340  DELIVER                       id=7   delivered
+12:38:20.424  10.61.250.121:55398  DELIVER                       id=7   delivered
+12:38:43.635  10.61.250.121:55382  POST /topics/grades/messages  id=8   202 Accepted
+12:38:43.635  10.61.250.121:55398  DELIVER                       id=8   delivered
+12:38:43.635  10.61.250.121:55340  DELIVER                       id=8   delivered
+12:39:05.163  10.61.250.121:55382  POST /topics/grades/messages  id=9   202 Accepted
+12:39:05.163  10.61.250.121:55340  DELIVER                       id=9   delivered
+12:39:05.164  10.61.250.121:55398  DELIVER                       id=9   delivered
+12:39:17.955  10.61.250.121:55382  POST /topics/grades/messages  id=10  202 Accepted
+12:39:17.956  10.61.250.121:55398  DELIVER                       id=10  delivered
+12:39:17.958  10.61.250.121:55340  DELIVER                       id=10  failed: subscriber gone
+12:39:39.203  10.61.250.121:55432  GET /topics/grades/stream     id=-   200 OK, subscribed
+\end{lstlisting}
+
+The ids went on from the ones stored before (6 to 10, no gap), every message was saved in
+\code{grades.json}, and each subscriber that was connected got every message once. In this run there was
+one publisher; several publishers at the same time are covered by the tests with 8 publishers
+(Table~\ref{tab:tests}) and by the measurements.
 
 % Section 6
 \section{Measurements}\label{sec:measure}
